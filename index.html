@@ -3,27 +3,84 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <title>Mundo Eldoria</title>
-<style>body{background:#050b1a;color:#f3ecd9;font-family:Georgia,serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;text-align:center} .luz{color:#f2c95c;font-size:2rem;letter-spacing:.08em} p{color:#c3cbdf}</style>
+<style>
+body{background:#050b1a;color:#f3ecd9;font-family:Georgia,serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;text-align:center;padding:24px;box-sizing:border-box}
+.luz{color:#f2c95c;font-size:2rem;letter-spacing:.08em}
+p{color:#c3cbdf}
+.barra{width:min(320px,80vw);height:10px;border:1px solid #f2c95c;border-radius:999px;margin:18px auto 8px;overflow:hidden;background:#0a1430}
+.barra>div{height:100%;width:0;background:linear-gradient(90deg,#b8860b,#f2c95c);transition:width .3s ease}
+button{background:#f2c95c;color:#050b1a;border:0;border-radius:999px;padding:12px 26px;font-family:Georgia,serif;font-size:1rem;font-weight:bold;cursor:pointer;display:none;margin-top:14px}
+</style>
 </head>
 <body>
-<div><div class="luz">✦ MUNDO ELDORIA ✦</div><p id="msg">Abrindo os portões da Terra da Luz…</p></div>
+<div>
+<div class="luz">✦ MUNDO ELDORIA ✦</div>
+<p id="msg">Abrindo os portões da Terra da Luz…</p>
+<div class="barra"><div id="prog"></div></div>
+<p id="pct">0%</p>
+<button id="retry" onclick="location.reload()">Tentar de novo</button>
+</div>
 <script>
-(async function(){
-  var N=11;
-  try{
-    var reqs=[];
-    for(var i=0;i<N;i++){ reqs.push(fetch('part-'+String(i).padStart(2,'0')+'.txt').then(function(r){if(!r.ok)throw new Error(r.status);return r.text();})); }
-    var chunks=await Promise.all(reqs);
-    var bin=atob(chunks.join(''));
-    var bytes=new Uint8Array(bin.length);
-    for(var j=0;j<bin.length;j++) bytes[j]=bin.charCodeAt(j);
-    var stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-    var html=await new Response(stream).text();
-    document.open(); document.write(html); document.close();
-  }catch(e){
-    document.getElementById('msg').textContent='Não foi possível abrir os portões. Recarregue a página.';
+(function(){
+  var N=11, V='20261217-cartas-inteiras-2';
+  var msg=document.getElementById('msg'), prog=document.getElementById('prog'), pct=document.getElementById('pct');
+  function mostrar(feito){
+    var p=Math.round(feito/N*100);
+    prog.style.width=p+'%'; pct.textContent=p+'%';
+    msg.textContent='Abrindo os portões da Terra da Luz… ('+feito+' de '+N+')';
   }
+  function esperar(ms){return new Promise(function(r){setTimeout(r,ms);});}
+  async function baixarParte(i){
+    var url='part-'+String(i).padStart(2,'0')+'.txt?v='+V;
+    var ultimoErro=null;
+    for(var tentativa=1;tentativa<=4;tentativa++){
+      try{
+        var r=await fetch(url,{cache:'no-store'});
+        if(!r.ok) throw new Error('HTTP '+r.status);
+        return await r.text();
+      }catch(e){
+        ultimoErro=e;
+        if(tentativa<4) await esperar(800*tentativa);
+      }
+    }
+    throw ultimoErro;
+  }
+  function b64ParaBytes(b64){
+    var bin=atob(b64), bytes=new Uint8Array(bin.length);
+    for(var j=0;j<bin.length;j++) bytes[j]=bin.charCodeAt(j);
+    return bytes;
+  }
+  async function abrir(){
+    mostrar(0);
+    var ds=new DecompressionStream('gzip');
+    var writer=ds.writable.getWriter();
+    var reader=ds.readable.getReader();
+    var decoder=new TextDecoder('utf-8');
+    var pedacos=[];
+    var leitura=(async function(){
+      while(true){
+        var res=await reader.read();
+        if(res.done) break;
+        pedacos.push(decoder.decode(res.value,{stream:true}));
+      }
+      pedacos.push(decoder.decode());
+    })();
+    for(var i=0;i<N;i++){
+      var texto=await baixarParte(i);
+      await writer.write(b64ParaBytes(texto.trim()));
+      mostrar(i+1);
+    }
+    await writer.close();
+    await leitura;
+    var html=pedacos.join('');
+    document.open(); document.write(html); document.close();
+  }
+  abrir().catch(function(e){
+    msg.textContent='Não foi possível abrir os portões. Toque em tentar de novo.';
+    document.getElementById('retry').style.display='inline-block';
+  });
 })();
 </script>
 </body>
