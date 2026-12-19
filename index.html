@@ -45,7 +45,7 @@ button{display:none;margin-top:16px;background:linear-gradient(180deg,#f2c95c,#d
 </main>
 <script>
 (function(){
-var VERSION="20261219-v29-tutorial-booster-1",NPARTS=5,TOTAL=16377840;
+var VERSION="20261219-v33-dante-booster-v2-ziper-verso-frag-1",NPARTS=6,TOTAL=17352064;
 var fill=document.getElementById("fill"),status=document.getElementById("status");
 var done=0;
 function progress(add){
@@ -56,7 +56,7 @@ function progress(add){
 }
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
 function fetchPart(i){
- var url="part-"+String(i).padStart(2,"0")+".txt?v="+VERSION;
+ var url="part-"+VERSION+"-"+String(i).padStart(2,"0")+".txt?v="+VERSION;
  var attempt=0;
  function tryOnce(){
   attempt++;
